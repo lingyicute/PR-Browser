@@ -702,7 +702,7 @@ function syncTokenUI(){
   document.querySelectorAll('#tokenMode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === state.mode));
   $('#customBox').style.display = state.mode === 'custom' ? 'block' : 'none';
   $('#builtinHint').style.display = state.mode === 'custom' ? 'none' : 'block';
-  $('#tokenBadge').textContent = state.mode === 'custom' ? '使用我的 Token' : '内置 Token';
+  $('#tokenBadge').textContent = state.mode === 'custom' ? 'Token：自定义' : 'Token：内置';
 }
 async function checkToken(tok){
   // 用 /rate_limit 验证 Token（不消耗额度）；有效返回额度信息
