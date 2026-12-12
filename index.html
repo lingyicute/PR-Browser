@@ -379,6 +379,7 @@ if (state.mode === 'custom' && !state.custom) state.mode = 'builtin';
 
 /* ---- helpers ---- */
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function safeDecode(s){ try { return decodeURIComponent(s); } catch(e){ return s; } }
 function fmtDate(iso){
   if (!iso) return '';
   const d = new Date(iso), diff = (Date.now() - d) / 1000;
@@ -1027,11 +1028,11 @@ document.querySelectorAll('[data-author]').forEach(a => a.addEventListener('clic
 }));
 
 $('#form').addEventListener('submit', e => { e.preventDefault(); const v = $('#user').value; if (v.trim()) { document.activeElement.blur(); search(v); } });
-addEventListener('hashchange', () => { const u = decodeURIComponent(location.hash.slice(1)); if (u && u !== state.user) { $('#user').value = u; search(u); } });
+addEventListener('hashchange', () => { const u = safeDecode(location.hash.slice(1)); if (u && u !== state.user) { $('#user').value = u; search(u); } });
 
 applyTheme();
 initBareQuotaCheck();
-const initial = decodeURIComponent(location.hash.slice(1));
+const initial = safeDecode(location.hash.slice(1));
 if (initial) { $('#user').value = initial; search(initial); } else { $('#user').focus(); }
 })();
 </script>
