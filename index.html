@@ -89,6 +89,7 @@ main{max-width:960px;margin:0 auto;padding:16px 16px 24px}
 .btn.text{background:transparent;color:var(--primary);padding:0 12px}
 .btn.text:hover{background:color-mix(in srgb,var(--primary) 10%,transparent)}
 .btn.outlined{background:transparent;border:1px solid var(--outline);color:var(--primary)}
+.btn.search-btn .go-ico{display:none;width:20px;height:20px}
 .btn:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
 .ripple{position:absolute;border-radius:50%;background:currentColor;opacity:.18;transform:scale(0);animation:rip .55s ease-out forwards;pointer-events:none}
 @keyframes rip{to{transform:scale(1);opacity:0}}
@@ -238,6 +239,7 @@ select.field{padding-right:8px;background:var(--surface)}
   .token-badge{display:none}
   .btn.search-btn span{display:none}
   .btn.search-btn{padding:0 16px}
+  .btn.search-btn .go-ico{display:block}
   .stats{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr))}.stat{min-width:0;padding:8px 4px}
   .group>summary{padding:10px 4px 10px 12px;gap:10px;min-height:60px}
   .group .ava{width:36px;height:36px;border-radius:10px}
@@ -269,7 +271,7 @@ select.field{padding-right:8px;background:var(--surface)}
     <form class="search" id="form" role="search" autocomplete="off">
       <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5Zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14Z"/></svg>
       <input id="user" type="text" placeholder="GitHub 用户名，例如 torvalds" aria-label="GitHub 用户名" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="39" required>
-      <button class="btn filled search-btn" type="submit" id="goBtn"><span>搜索</span><svg viewBox="0 0 24 24" style="width:20px;height:20px;display:none" class="go-ico"><path d="m12 4-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8-8-8Z"/></svg></button>
+      <button class="btn filled search-btn" type="submit" id="goBtn" aria-label="搜索"><span>搜索</span><svg viewBox="0 0 24 24" class="go-ico" aria-hidden="true"><path d="m12 4-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8-8-8Z"/></svg></button>
     </form>
   </section>
 
