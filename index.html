@@ -441,6 +441,9 @@ function initBareQuotaCheck(){
       } catch (err) {
         state.useBare = false;
         state.bareQuota.searchRemaining = 0;
+      } finally {
+        // 超时后检测才完成时，race 的 finally 已先执行，需在此再次同步界面
+        syncTokenUI();
       }
     })(),
     new Promise(resolve => setTimeout(resolve, 2500))
