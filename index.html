@@ -652,6 +652,7 @@ function setGroupsOpen(open){
   });
 }
 function renderList(){
+  cancelScheduledRender();
   const box = $('#list'); if (!box) return;
   box.classList.toggle('no-anim', state.rendered); state.rendered = true;
   const groups = groupedItems();
@@ -709,7 +710,7 @@ function renderShell(profile){
     ripple(ch);
     ch.onclick = () => { state.filter = ch.dataset.f; document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === ch)); renderList(); };
   });
-  $('#filterText').oninput = e => { state.text = e.target.value; renderList(); };
+  $('#filterText').oninput = e => { state.text = e.target.value; scheduleRender(); };
   $('#sortSel').onchange = e => { state.sort = e.target.value; renderList(); };
   $('#expAll').onclick = () => setGroupsOpen(true);
   $('#colAll').onclick = () => setGroupsOpen(false);
@@ -785,6 +786,10 @@ async function fetchRetry(id, page, before){
   }
 }
 let renderRaf = 0;
+function cancelScheduledRender(){
+  if (renderRaf) cancelAnimationFrame(renderRaf);
+  renderRaf = 0;
+}
 function scheduleRender(){
   if (renderRaf) return;
   renderRaf = requestAnimationFrame(() => { renderRaf = 0; renderList(); });
@@ -842,12 +847,14 @@ async function crawl(id){
         state.total = state.items.length; state.sync = {mode: 'idle'}; state.crawl = null;
         snack('已加载全部 ' + state.items.length + ' 个 PR');
       }
-      refreshBar(); renderList();
+      refreshBar();
+      if (renderRaf) renderList(); else renderSync();
     }
   }
 }
 async function search(user){
   const id = ++state.reqId;
+  cancelScheduledRender();
   if (activeSearch) activeSearch.abort();
   state.bg = false;
   user = user.trim().replace(/^@/, '');
