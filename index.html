@@ -382,15 +382,18 @@ if (state.mode === 'custom' && !state.custom) state.mode = 'builtin';
 /* ---- helpers ---- */
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function safeDecode(s){ try { return decodeURIComponent(s); } catch(e){ return s; } }
+const rtf = new Intl.RelativeTimeFormat('zh-CN', {numeric:'auto'});
+const dateUnits = [['year',31536000],['month',2592000],['day',86400],['hour',3600],['minute',60]];
+const dateTime = new Intl.DateTimeFormat('zh-CN', {
+  year:'numeric', month:'numeric', day:'numeric', hour:'numeric', minute:'numeric', second:'numeric'
+});
 function fmtDate(iso){
   if (!iso) return '';
   const d = new Date(iso), diff = (Date.now() - d) / 1000;
-  const rtf = new Intl.RelativeTimeFormat('zh-CN', {numeric:'auto'});
-  const units = [['year',31536000],['month',2592000],['day',86400],['hour',3600],['minute',60]];
-  for (const [u, s] of units) if (diff >= s) return rtf.format(-Math.floor(diff / s), u);
+  for (const [u, s] of dateUnits) if (diff >= s) return rtf.format(-Math.floor(diff / s), u);
   return '刚刚';
 }
-function fullDate(iso){ return iso ? new Date(iso).toLocaleString('zh-CN') : ''; }
+function fullDate(iso){ return iso ? dateTime.format(new Date(iso)) : ''; }
 function snack(msg){
   const el = $('#snack'); el.textContent = msg; el.classList.add('on');
   clearTimeout(snack.t); snack.t = setTimeout(() => el.classList.remove('on'), 3200);
