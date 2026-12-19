@@ -828,6 +828,11 @@ async function crawl(id){
       // 单次查询上限 1000 条：以已获取的最早创建时间为界，开启下一段查询
       c.before = oldestCreated(); c.page = 0; c.winTotal = MAX_RESULTS; c.winAdded = 0;
     }
+    // 翻页期间结果可能移动，重复项会挤掉其他 PR。继续加载时从头补缺。
+    if (state.items.length < state.total) {
+      state.crawl = {before: null, page: 0, winTotal: state.total, winAdded: 0};
+      throw new Error('GitHub 返回的搜索结果不完整。');
+    }
     finished = true;
   } catch (err) {
     if (id !== state.reqId) return;
