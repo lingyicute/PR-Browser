@@ -639,7 +639,17 @@ function groupHTML(g, gi){
       '<div class="gsub">' + mini + '</div></div>' +
       '<span class="count" title="' + g.items.length + ' 个 PR">' + g.items.length + '</span>' + CHEV +
     '</summary>' +
-    '<div class="prs">' + g.items.map(prHTML).join('') + '</div></details>';
+    (state.collapsed.has(g.repo) ? '' : cardsHTML(g)) + '</details>';
+}
+function cardsHTML(group){
+  return '<div class="prs">' + group.items.map(prHTML).join('') + '</div>';
+}
+function setGroupsOpen(open){
+  if (open) state.collapsed.clear();
+  $('#list').querySelectorAll('details.group').forEach(d => {
+    if (!open) state.collapsed.add(d.dataset.repo);
+    d.open = open;
+  });
 }
 function renderList(){
   const box = $('#list'); if (!box) return;
@@ -647,8 +657,12 @@ function renderList(){
   const groups = groupedItems();
   box.innerHTML = groups.length ? groups.map(groupHTML).join('') :
     '<div class="center">' + (state.items.length ? (state.filter === 'closed-only' && !state.text.trim() ? '没有「只包含 Closed PR」的仓库：每个仓库都至少有一个 Open / Merged 的 PR。' : '没有符合筛选条件的 PR。') : '该用户还没有公开的 PR。') + '</div>';
-  box.querySelectorAll('details.group').forEach(d => d.addEventListener('toggle', () => {
-    if (d.open) state.collapsed.delete(d.dataset.repo); else state.collapsed.add(d.dataset.repo);
+  box.querySelectorAll('details.group').forEach((d, i) => d.addEventListener('toggle', () => {
+    if (!d.isConnected) return;
+    if (d.open) {
+      state.collapsed.delete(d.dataset.repo);
+      if (!d.querySelector('.prs')) d.insertAdjacentHTML('beforeend', cardsHTML(groups[i]));
+    } else state.collapsed.add(d.dataset.repo);
   }));
   const rc = $('#repoCount'); if (rc) rc.textContent = groups.length ? '共 ' + groups.length + ' 个仓库 · ' + groups.reduce((n, g) => n + g.items.length, 0) + ' 个 PR' : '';
   const counts = {all:0, open:0, merged:0, closed:0, repo:0, 'closed-only':0};
@@ -697,8 +711,8 @@ function renderShell(profile){
   });
   $('#filterText').oninput = e => { state.text = e.target.value; renderList(); };
   $('#sortSel').onchange = e => { state.sort = e.target.value; renderList(); };
-  $('#expAll').onclick = () => { state.collapsed.clear(); renderList(); };
-  $('#colAll').onclick = () => { groupedItems().forEach(g => state.collapsed.add(g.repo)); renderList(); };
+  $('#expAll').onclick = () => setGroupsOpen(true);
+  $('#colAll').onclick = () => setGroupsOpen(false);
   ripple($('#expAll')); ripple($('#colAll'));
   state.rendered = false;
 }
