@@ -568,24 +568,11 @@ function prStatus(it){
 const STATUS_TXT = {open:'Open', merged:'Merged', closed:'Closed', draft:'Draft'};
 function repoOf(it){ return (it.repository_url || '').replace(API + '/repos/', ''); }
 
-// 只包含 Closed（已关闭且未合并）PR 的仓库：该仓库下该用户的所有 PR 状态都是 closed
-function closedOnlyRepos(){
-  const info = new Map();
-  state.items.forEach(it => {
-    const r = repoOf(it);
-    if (prStatus(it) !== 'closed') info.set(r, false);
-    else if (!info.has(r)) info.set(r, true);
-  });
-  const set = new Set();
-  info.forEach((ok, r) => { if (ok) set.add(r); });
-  return set;
-}
 function visibleItems(){
   const q = state.text.trim().toLowerCase();
-  const onlyClosedRepos = state.filter === 'closed-only' ? closedOnlyRepos() : null;
   let arr = state.items.filter(it => {
     const s = prStatus(it);
-    if (onlyClosedRepos && !onlyClosedRepos.has(repoOf(it))) return false;
+    if (state.filter === 'closed-only' && !state.closedOnly.has(repoOf(it))) return false;
     if (state.filter === 'open' && !(s === 'open' || s === 'draft')) return false;
     if (state.filter === 'merged' && s !== 'merged') return false;
     if (state.filter === 'closed' && s !== 'closed') return false;
@@ -666,11 +653,7 @@ function renderList(){
     } else state.collapsed.add(d.dataset.repo);
   }));
   const rc = $('#repoCount'); if (rc) rc.textContent = groups.length ? '共 ' + groups.length + ' 个仓库 · ' + groups.reduce((n, g) => n + g.items.length, 0) + ' 个 PR' : '';
-  const counts = {all:0, open:0, merged:0, closed:0, repo:0, 'closed-only':0};
-  const repos = new Set();
-  state.items.forEach(it => { const s = prStatus(it); counts.all++; repos.add(repoOf(it)); if (s === 'open' || s === 'draft') counts.open++; else counts[s]++; });
-  counts.repo = repos.size;
-  counts['closed-only'] = closedOnlyRepos().size;
+  const counts = {...state.counts, all:state.items.length, repo:state.repos.size, 'closed-only':state.closedOnly.size};
   document.querySelectorAll('[data-cnt]').forEach(el => el.textContent = counts[el.dataset.cnt]);
   const tn = $('#totalNum'); if (tn) tn.textContent = state.total;
   const note = $('#capNote');
@@ -738,7 +721,16 @@ function fetchPage(user, page, before){
 }
 function addItems(list){
   let n = 0;
-  list.forEach(it => { if (!state.seen.has(it.id)) { state.seen.add(it.id); state.items.push(it); n++; } });
+  list.forEach(it => {
+    if (state.seen.has(it.id)) return;
+    state.seen.add(it.id); state.items.push(it); n++;
+    const repo = repoOf(it), status = prStatus(it);
+    state.counts[status === 'draft' ? 'open' : status]++;
+    // 仅首次遇到仓库时可加入；出现过非 Closed 的 PR 后不再加入。
+    if (status !== 'closed') state.closedOnly.delete(repo);
+    else if (!state.repos.has(repo)) state.closedOnly.add(repo);
+    state.repos.add(repo);
+  });
   return n;
 }
 function oldestCreated(){
@@ -863,7 +855,9 @@ async function search(user){
     showError('用户名格式不正确：只能包含字母、数字和单个连字符，最长 39 位。'); return;
   }
   activeSearch = new AbortController();
-  Object.assign(state, {user, items: [], seen: new Set(), total: 0, page: 0, filter: 'all', text: '', collapsed: new Set(), rendered: false, bg: false, sync: {mode: 'idle'}, crawl: null});
+  Object.assign(state, {
+    counts: {open:0, merged:0, closed:0}, repos: new Set(), closedOnly: new Set(),
+    user, items: [], seen: new Set(), total: 0, page: 0, filter: 'all', text: '', collapsed: new Set(), rendered: false, bg: false, sync: {mode: 'idle'}, crawl: null});
   history.replaceState(null, '', '#' + encodeURIComponent(user));
   setLoading(true);
   $('#out').innerHTML = '<div class="profile" style="visibility:hidden;height:96px"></div><div class="groups">' + '<div class="skeleton"></div>'.repeat(4) + '</div>';
