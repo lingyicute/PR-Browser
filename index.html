@@ -961,7 +961,15 @@ document.querySelectorAll('.sw').forEach(b => b.onclick = () => { state.hue = +b
 document.querySelectorAll('#themeMode button').forEach(b => b.onclick = () => { state.theme = b.dataset.t; store.set('theme', state.theme); applyTheme(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (state.theme === 'auto') applyTheme(); });
 
+let tokenRevision = 0;
+function invalidateValidation(){
+  tokenRevision++;
+  $('#saveToken').disabled = false;
+  setStatus('');
+}
+$('#tokenInput').oninput = invalidateValidation;
 document.querySelectorAll('#tokenMode button').forEach(b => b.onclick = () => {
+  invalidateValidation();
   state.mode = b.dataset.mode;
   if (state.mode === 'custom' && !state.custom) { setStatus('请输入并保存你的 Token。'); }
   else { store.set('tokenMode', state.mode); setStatus(''); }
@@ -974,23 +982,28 @@ $('#saveToken').onclick = async () => {
   const tok = $('#tokenInput').value.trim();
   if (!tok) { setStatus('Token 不能为空。', 'err'); return; }
   if (/\s/.test(tok)) { setStatus('Token 不应包含空白字符。', 'err'); return; }
+  const revision = ++tokenRevision;
   const btn = $('#saveToken'); btn.disabled = true; setStatus('验证中…');
   try {
     const res = await checkToken(tok);
+    if (revision !== tokenRevision) return;
     state.custom = tok; state.mode = 'custom';
     store.set('customToken', tok); store.set('tokenMode', 'custom');
     setStatus('✓ Token 有效，已启用。' + fmtRate(res), 'ok');
     syncTokenUI(); snack('已切换为你的 Token');
   } catch (err) {
+    if (revision !== tokenRevision) return;
     setStatus(err.status === 401 ? '✗ Token 无效（Bad credentials）。' : '✗ 验证失败：' + explain(err), 'err');
-  } finally { btn.disabled = false; }
+  } finally { if (revision === tokenRevision) btn.disabled = false; }
 };
 $('#clearToken').onclick = () => {
+  invalidateValidation();
   state.custom = ''; state.mode = 'builtin'; $('#tokenInput').value = '';
   store.del('customToken'); store.set('tokenMode', 'builtin');
   setStatus('已清除，恢复使用内置 Token。'); syncTokenUI();
 };
 $('#rateBtn').onclick = async () => {
+  const revision = tokenRevision;
   setStatus('正在查询当前 IP 及 Token 额度…');
   try {
     const [bareRes, tokRes] = await Promise.allSettled([
@@ -998,6 +1011,7 @@ $('#rateBtn').onclick = async () => {
       checkToken(authToken())
     ]);
 
+    if (revision !== tokenRevision) return;
     let lines = [];
     if (bareRes.status === 'fulfilled' && bareRes.value) {
       const b = bareRes.value;
