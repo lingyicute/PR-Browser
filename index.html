@@ -661,7 +661,10 @@ function renderList(){
   document.querySelectorAll('[data-cnt]').forEach(el => el.textContent = counts[el.dataset.cnt]);
   const tn = $('#totalNum'); if (tn) tn.textContent = state.total;
   const note = $('#capNote');
-  if (note) note.style.display = state.total > MAX_RESULTS ? 'flex' : 'none';
+  if (note) {
+    note.style.display = state.total > MAX_RESULTS ? 'flex' : 'none';
+    $('#capTotal').textContent = state.total;
+  }
   renderSync();
 }
 function renderShell(profile){
@@ -678,7 +681,7 @@ function renderShell(profile){
         '<div class="stat s-merged"><b data-cnt="merged">0</b><small>Merged</small></div>' +
         '<div class="stat s-closed"><b data-cnt="closed">0</b><small>Closed</small></div>' +
       '</div></div>' +
-    '<div class="banner info" id="capNote" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-6h2v6Zm0-8h-2V7h2v2Z"/></svg><div>GitHub 搜索接口单次最多返回 1000 条，已自动按创建时间分段继续查询，共 ' + state.total + ' 条。</div></div>' +
+    '<div class="banner info" id="capNote" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-6h2v6Zm0-8h-2V7h2v2Z"/></svg><div>GitHub 搜索接口单次最多返回 1000 条，已自动按创建时间分段继续查询，共 <span id="capTotal">' + state.total + '</span> 条。</div></div>' +
     '<div class="sync" id="sync" role="status" aria-live="polite" hidden></div>' +
     '<div class="toolbar">' +
       '<div class="chips" role="group" aria-label="状态筛选">' +
@@ -753,8 +756,14 @@ async function countdown(id, sec){
 async function fetchRetry(id, page, before){
   for (let attempt = 0; ; attempt++) {
     if (id !== state.reqId) return null;
-    try { return await fetchPage(state.user, page, before); }
-    catch (err) {
+    try {
+      const r = await fetchPage(state.user, page, before);
+      const {items, total_count, incomplete_results} = r.data;
+      if (incomplete_results || items.length < Math.min(PER_PAGE, total_count - (page - 1) * PER_PAGE)) {
+        throw new Error('GitHub 返回的搜索结果不完整。');
+      }
+      return r;
+    } catch (err) {
       if (id !== state.reqId) return null;
       const w = retryAfter(err);
       if (w !== null && w <= 90 && attempt < 4) { if (!(await countdown(id, w))) return null; continue; }
@@ -792,19 +801,21 @@ async function crawl(id){
   let finished = false;
   try {
     for (;;) {
-      const pages = Math.ceil(Math.min(c.winTotal, MAX_RESULTS) / PER_PAGE);
-      while (c.page < pages) {
+      while (c.page * PER_PAGE < Math.min(c.winTotal, MAX_RESULTS)) {
         const r = await fetchRetry(id, c.page + 1, c.before);
         if (!r || id !== state.reqId) return;
         c.page++;
         c.winTotal = r.data.total_count;
+        if (c.before === null) state.total = c.winTotal;
         c.winAdded += addItems(r.data.items);
         state.sync = {mode: 'loading'};
         scheduleRender();
-        if (!r.data.items.length || state.items.length >= state.total) break;
       }
-      if (state.items.length >= state.total || c.winTotal <= MAX_RESULTS) break;
-      if (c.before !== null && c.winAdded === 0) break;
+      if (c.winTotal <= MAX_RESULTS) break;
+      if (c.before !== null && c.winAdded === 0) {
+        c.page = 0;
+        throw new Error('无法加载更早的 PR。');
+      }
       // 单次查询上限 1000 条：以已获取的最早创建时间为界，开启下一段查询
       c.before = oldestCreated(); c.page = 0; c.winTotal = MAX_RESULTS; c.winAdded = 0;
     }
