@@ -412,6 +412,21 @@ async function checkBareQuota(){
   return data.resources;
 }
 
+function applyBareQuota(resources){
+  const {search, core} = resources || {};
+  if (search) {
+    state.bareQuota.searchRemaining = search.remaining;
+    state.bareQuota.searchLimit = search.limit;
+    state.bareQuota.searchReset = search.reset;
+  }
+  if (core) {
+    state.bareQuota.coreRemaining = core.remaining;
+    state.bareQuota.coreLimit = core.limit;
+    state.bareQuota.coreReset = core.reset;
+  }
+  state.useBare = !!search && search.remaining > 0;
+}
+
 function initBareQuotaCheck(){
   state.checkingBare = true;
   syncTokenUI();
@@ -419,27 +434,7 @@ function initBareQuotaCheck(){
   bareCheckPromise = Promise.race([
     (async () => {
       try {
-        const resources = await checkBareQuota();
-        const search = resources && resources.search;
-        const core = resources && resources.core;
-
-        if (search) {
-          state.bareQuota.searchRemaining = search.remaining;
-          state.bareQuota.searchLimit = search.limit;
-          state.bareQuota.searchReset = search.reset;
-        }
-        if (core) {
-          state.bareQuota.coreRemaining = core.remaining;
-          state.bareQuota.coreLimit = core.limit;
-          state.bareQuota.coreReset = core.reset;
-        }
-
-        // 打开时先查当前 IP 不带 token 裸请求是否有额度。如果有，则优先使用裸请求
-        if (search && search.remaining > 0) {
-          state.useBare = true;
-        } else {
-          state.useBare = false;
-        }
+        applyBareQuota(await checkBareQuota());
       } catch (err) {
         state.useBare = false;
         state.bareQuota.searchRemaining = 0;
@@ -512,7 +507,7 @@ async function gh(path, opts = {}){
   const resetHeader = res.headers && res.headers.get('x-ratelimit-reset');
   const resResource = res.headers && res.headers.get('x-ratelimit-resource');
 
-  if (state.useBare && remHeader !== null) {
+  if (!tok && state.useBare && remHeader !== null) {
     const rem = parseInt(remHeader, 10);
     const reset = resetHeader ? parseInt(resetHeader, 10) : 0;
     if (resResource === 'search' || path.startsWith('/search/')) {
@@ -1006,19 +1001,7 @@ $('#rateBtn').onclick = async () => {
     let lines = [];
     if (bareRes.status === 'fulfilled' && bareRes.value) {
       const b = bareRes.value;
-      if (b.search) {
-        state.bareQuota.searchRemaining = b.search.remaining;
-        state.bareQuota.searchLimit = b.search.limit;
-        state.bareQuota.searchReset = b.search.reset;
-      }
-      if (b.core) {
-        state.bareQuota.coreRemaining = b.core.remaining;
-        state.bareQuota.coreLimit = b.core.limit;
-        state.bareQuota.coreReset = b.core.reset;
-      }
-      if (b.search && b.search.remaining > 0 && !state.useBare) {
-        state.useBare = true;
-      }
+      applyBareQuota(b);
       lines.push('【当前 IP 裸请求额度】\n' + fmtRate(b));
     } else {
       lines.push('【当前 IP 裸请求额度】\n查询失败或当前 IP 受限');
