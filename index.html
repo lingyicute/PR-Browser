@@ -819,12 +819,14 @@ async function crawl(id){
       while (c.page * PER_PAGE < Math.min(c.winTotal, MAX_RESULTS)) {
         const r = await fetchRetry(id, c.page + 1, c.before);
         if (!r || id !== state.reqId) return;
+        const loaded = state.items.length, total = state.total;
         c.page++;
         c.winTotal = r.data.total_count;
         if (c.before === null) state.total = c.winTotal;
         addItems(r.data.items);
         state.sync = {mode: 'loading'};
-        scheduleRender();
+        if (loaded !== state.items.length || total !== state.total) scheduleRender();
+        else renderSync();
       }
       if (c.winTotal <= MAX_RESULTS) break;
       if (!c.oldest || (c.before !== null && c.oldest >= c.before)) {
