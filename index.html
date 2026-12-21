@@ -720,10 +720,12 @@ function fetchPage(user, page, before){
   return gh('/search/issues?q=' + encodeURIComponent(qs) + '&sort=created&order=desc&per_page=' + PER_PAGE + '&page=' + page, {signal: activeSearch.signal});
 }
 function addItems(list){
-  let n = 0;
+  const c = state.crawl;
   list.forEach(it => {
+    // 重扫时已收录的 PR 也决定本段的时间边界。
+    if (!c.oldest || it.created_at < c.oldest) c.oldest = it.created_at;
     if (state.seen.has(it.id)) return;
-    state.seen.add(it.id); state.items.push(it); n++;
+    state.seen.add(it.id); state.items.push(it);
     const repo = repoOf(it), status = prStatus(it);
     state.counts[status === 'draft' ? 'open' : status]++;
     // 仅首次遇到仓库时可加入；出现过非 Closed 的 PR 后不再加入。
@@ -731,10 +733,6 @@ function addItems(list){
     else if (!state.repos.has(repo)) state.closedOnly.add(repo);
     state.repos.add(repo);
   });
-  return n;
-}
-function oldestCreated(){
-  return state.items.reduce((m, it) => it.created_at < m ? it.created_at : m, state.items[0].created_at);
 }
 function retryAfter(err){
   if (err.status !== 403 && err.status !== 429) return null;
@@ -816,21 +814,21 @@ async function crawl(id){
         c.page++;
         c.winTotal = r.data.total_count;
         if (c.before === null) state.total = c.winTotal;
-        c.winAdded += addItems(r.data.items);
+        addItems(r.data.items);
         state.sync = {mode: 'loading'};
         scheduleRender();
       }
       if (c.winTotal <= MAX_RESULTS) break;
-      if (c.before !== null && c.winAdded === 0) {
-        c.page = 0;
+      if (!c.oldest || (c.before !== null && c.oldest >= c.before)) {
+        c.page = 0; c.oldest = null;
         throw new Error('无法加载更早的 PR。');
       }
-      // 单次查询上限 1000 条：以已获取的最早创建时间为界，开启下一段查询
-      c.before = oldestCreated(); c.page = 0; c.winTotal = MAX_RESULTS; c.winAdded = 0;
+      // 单次查询上限 1000 条：以本段的最早创建时间为界，开启下一段查询
+      c.before = c.oldest; c.page = 0; c.winTotal = MAX_RESULTS; c.oldest = null;
     }
     // 翻页期间结果可能移动，重复项会挤掉其他 PR。继续加载时从头补缺。
     if (state.items.length < state.total) {
-      state.crawl = {before: null, page: 0, winTotal: state.total, winAdded: 0};
+      state.crawl = {before: null, page: 0, winTotal: state.total, oldest: null};
       throw new Error('GitHub 返回的搜索结果不完整。');
     }
     finished = true;
@@ -878,8 +876,8 @@ async function search(user){
     const profile = await profileP;
     if (id !== state.reqId) return;
     if (userMissing) { showError('找不到该用户。'); return; }
+    state.crawl = {before: null, page: 1, winTotal: r.data.total_count, oldest: null};
     addItems(r.data.items); state.total = r.data.total_count; state.page = 1;
-    state.crawl = {before: null, page: 1, winTotal: r.data.total_count, winAdded: 0};
     renderShell(profile); renderList();
     setLoading(false);
     if (state.items.length < state.total) crawl(id);
