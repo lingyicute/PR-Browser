@@ -753,7 +753,10 @@ async function countdown(id, sec){
     renderSync();
     await sleep(1000);
   }
-  return id === state.reqId;
+  if (id !== state.reqId) return false;
+  state.sync = {mode: state.crawl ? 'loading' : 'idle'};
+  renderSync();
+  return true;
 }
 // 带自动重试：限流时等待后继续，网络抖动时重试；被新的查询取代时返回 null
 async function fetchRetry(id, page, before){
@@ -787,6 +790,11 @@ function scheduleRender(){
 function renderSync(){
   const el = $('#sync'); if (!el) return;
   const s = state.sync;
+  if (state.loading && !state.crawl) {
+    el.hidden = s.mode !== 'wait';
+    el.textContent = s.msg || '';
+    return;
+  }
   if (s.mode === 'idle') { el.hidden = true; return; }
   const loaded = state.items.length, total = state.total;
   const pct = total ? Math.min(100, Math.floor(loaded / total * 100)) : 0;
@@ -863,7 +871,7 @@ async function search(user){
     user, items: [], seen: new Set(), total: 0, page: 0, filter: 'all', text: '', collapsed: new Set(), rendered: false, bg: false, sync: {mode: 'idle'}, crawl: null});
   history.replaceState(null, '', '#' + encodeURIComponent(user));
   setLoading(true);
-  $('#out').innerHTML = '<div class="profile" style="visibility:hidden;height:96px"></div><div class="groups">' + '<div class="skeleton"></div>'.repeat(4) + '</div>';
+  $('#out').innerHTML = '<div class="sync" id="sync" role="status" hidden></div><div class="profile" style="visibility:hidden;height:96px"></div><div class="groups">' + '<div class="skeleton"></div>'.repeat(4) + '</div>';
   try {
     // 并行获取用户资料（头像/简介），失败不影响主流程；但用户不存在时要明确提示
     let userMissing = false;
